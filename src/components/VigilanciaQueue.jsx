@@ -11,6 +11,7 @@ import CanastaTieInput from './CanastaTieInput';
 import ConditionAssessment from '../systems/ConditionAssessment';
 import GrowthChart from '../protocol/GrowthChart';
 
+
 // ── Styles ──
 const s = {
   page: {
@@ -360,13 +361,16 @@ export default function VigilanciaQueue() {
       const { error } = await supabase.from('lecturas').insert([reading]);
       if (error) throw error;
 
-      setCompletedIds((prev) => new Set([...prev, activeSystem.id]));
+      await supabase
+     .from('tasks')
+    .update({ status: 'completed' })
+    .eq('system_id', activeSystem.id);
       setShowChart(activeSystem);
     } catch (err) {
       console.error('Error saving reading:', err);
       // TODO: Queue for offline sync
       // For now, still mark complete locally
-      setCompletedIds((prev) => new Set([...prev, activeSystem.id]));
+      // NO hacer nada aquí por ahora
       setShowChart(activeSystem);
     }
   }

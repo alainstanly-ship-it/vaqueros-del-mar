@@ -38,6 +38,9 @@ import SyncTest from "./components/SyncTest";
 import { useSyncHealth, SyncHealthDot } from "./components/SyncHealth";
 
 // ─── ICONS ───────────────────────────────────────────────────────────────────
+const isCompleted = (t) =>
+  t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null);
+
 const Icon = ({ name, size=20, color="currentColor" }) => {
   const icons = {
     wave:  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M2 12s2-4 5-4 5 4 7 4 5-4 7-4"/><path d="M2 18s2-4 5-4 5 4 7 4 5-4 7-4" opacity=".4"/></svg>,
@@ -734,12 +737,20 @@ function VaqueroInicio({ assignedTasks, setAssignedTasks, systems, user, lang, a
   };
 
   // Tasks for current view
-  const todayTasks = myTasks.filter(t=>t.day===todayName||t.date===today);
-
+ // const todayTasks = myTasks.filter(t=>t.day===todayName||t.date===today); Modif, Alain G 07/13/2026 (tareas repetidas)
+const todayTasks = myTasks.filter(t => 
+  (t.day === todayName || t.date === today) &&
+  !(t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null))
+);
   // Weekly grouped by day
   const byDay = {};
-  days.forEach(d=>{ byDay[d]=myTasks.filter(t=>t.day===d); });
-
+ // days.forEach(d=>{ byDay[d]=myTasks.filter(t=>t.day===d); }); Alain tareas q no cargan
+    days.forEach(d => { 
+    byDay[d] = myTasks.filter(t => 
+    t.day === d &&
+    !(t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null))
+  ); 
+});
   return (
     <div style={{padding:"16px 16px 100px"}}>
 
@@ -868,7 +879,9 @@ function VaqueroScore({ assignedTasks, weeklyIncidents, profScores, evaluations,
   // Team leaderboard — task completion for all crew
   const leaderboard = CREW.filter(c=>c.role!=="Supervisor").map(c=>{
     const tasks = assignedTasks.filter(t=>t.assignedTo===c.initials);
-    const d = tasks.filter(t=>t.actual!==null||(TASK_SCHEMA[t.taskType]?.yesno&&t.condicion!==null)).length;
+    const isCompleted = (t) =>t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null); //Aqui puse algo Alain G. 07/13/2026
+    //  const d = tasks.filter(t=>t.actual!==null||(TASK_SCHEMA[t.taskType]?.yesno&&t.condicion!==null)).length; Alain G. 07/13/2026
+    const d = tasks.filter(t => isCompleted(t)).length;
     const p = tasks.length ? Math.round((d/tasks.length)*100) : 0;
     const incidents = weeklyIncidents.filter(i=>i.initials===c.initials).reduce((s,i)=>s+i.tardanzas+i.ausencias,0);
     return { ...c, pct:p, done:d, total:tasks.length, incidents };
@@ -1062,7 +1075,9 @@ function computeAlerts(assignedTasks, readings, systems) {
     if (!t.date || t.date >= todayStr) continue;
     if (t.date < archiveCutoffStr) continue; // older than 7 days → weather/circumstance, ignore
     if (ROUTINE_TASK_TYPES.has(t.taskType)) continue; // routine recurring work, not alerted
-    const isDone = t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null);
+   // const isDone = t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null); Alain Garcia 07/14/2026
+   const isCompleted = (t) =>t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null);   
+   const isDone = isCompleted(t);
     if (isDone) continue;
     const daysLate = Math.round((today - new Date(t.date+'T00:00:00')) / 86400000);
     const severity = daysLate >= 3 ? 'ceo' : daysLate >= 2 ? 'farm_manager' : 'ops_mgr';
@@ -5915,7 +5930,8 @@ function buildHRExport(evaluations, weeklyIncidents, profScores, assignedTasks) 
     const totalAus  = inc.reduce((s, i) => s + (i.ausencias  || 0), 0);
     const prof = profScores.find(p => p.initials === c.initials && p.month === "2026-03");
     const tasks = assignedTasks.filter(t => t.assignedTo === c.initials);
-    const done  = tasks.filter(t => t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null)).length;
+    const isCompleted = (t) =>t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null); //Alain G.13 Jul2026
+    const done = tasks.filter(t => isCompleted(t)).length;
     const pctTasks = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
 
     const comportVals = Object.values(q1.comportamientos || {});
@@ -6360,6 +6376,8 @@ function BottomNav({ tab, setTab, role, lang, unreadNotes = 0 }) {
     </nav>
   );
 }
+
+//const isCompleted = (t) =>  t.actual !== null || (TASK_SCHEMA[t.taskType]?.yesno && t.condicion !== null);
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
 export default function App() {
@@ -6926,14 +6944,30 @@ export default function App() {
           res = await sb.current.from(item.table).delete().eq('id', item.payload.id);
         }
         // Supabase never throws — must explicitly check the error response
-        if (res?.error) {
-          console.error('[AquaOps] triggerSync item failed:', res.error.message, 'payload id:', item.payload?.id);
-          failed.push(item);
-        }
-      } catch (e) {
-        console.error('[AquaOps] triggerSync exception:', e?.message);
-        failed.push(item);
-      }
+           // if (res?.error) {
+
+           // Prueba 07/15/2026 Alain Garcia
+            // Mostrar el error completo que devuelve Supabase
+
+         // Supabase never throws — must explicitly check the error response
+
+//if (res?.error) {
+  //console.error('[AquaOps] triggerSync item failed:', res.error.message, 'payload id:', item.payload?.id);
+  //failed.push(item);
+//}
+ if (res?.error) {
+    console.error("====================================");
+    console.error("TABLA:", item.table);
+    console.error("OPERACIÓN:", item.op);
+    console.error("PAYLOAD:", item.payload);
+    console.error("ERROR:", res.error);
+    console.error("====================================");
+    failed.push(item);
+  }
+
+} catch (e) {
+  console.error('[AquaOps] triggerSync exception:', e);
+  failed.push(item);
     }
     if (failed.length) {
       offlineQueue.current = failed;
@@ -7352,4 +7386,5 @@ export default function App() {
     </div>
     </AuthContext.Provider>
   );
+}
 }

@@ -130,12 +130,46 @@ export default function CapitanTareas({ systems, readings, user, lang, onReading
 
   const today2 = new Date().toISOString().split('T')[0];
 
-  const markDone = (task, extra = {}) => {
-    const now = new Date().toISOString();
-    if (setAssignedTasks) setAssignedTasks(prev => prev.map(t =>
-      t.id === task.id ? { ...t, confirmed: true, actual: today2, updatedAt: now, confirmedAt: now, confirmedBy: user?.initials, ...extra } : t
-    ));
-  };
+
+  //const markDone = (task, extra = {}) => {
+   // const now = new Date().toISOString();
+  //  if (setAssignedTasks) setAssignedTasks(prev => prev.map(t =>
+  //    t.id === task.id ? { ...t, confirmed: true, actual: today2, updatedAt: now, confirmedAt: now, confirmedBy: user?.initials, ...extra } : t
+  //  ));
+  //};
+
+const markDone = (task, extra = {}) => {
+
+  // ===== INICIO PRUEBA 07/15/2026 Alain Garcia =====
+  console.log("MARK DONE", task);
+  // ===== FIN PRUEBA 07/15/2026 Alain Garcia =====
+
+  const now = new Date().toISOString();
+
+  if (setAssignedTasks) {
+
+    // ===== INICIO PRUEBA 07/15/2026 Alain Garcia =====
+    console.log("setAssignedTasks existe");
+    // ===== FIN PRUEBA 07/15/2026 Alain Garcia =====
+
+    setAssignedTasks(prev =>
+      prev.map(t =>
+        t.id === task.id
+          ? {
+              ...t,
+              confirmed: true,
+              actual: today2,
+              updatedAt: now,
+              confirmedAt: now,
+              confirmedBy: user?.initials,
+              ...extra
+            }
+          : t
+      )
+    );
+  }
+};
+
   const undoTask = (task) => {
     const now = new Date().toISOString();
     if (setAssignedTasks) setAssignedTasks(prev => prev.map(t =>
